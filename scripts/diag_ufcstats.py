@@ -22,3 +22,4 @@ for u in urls[:4]:
               f"method={r['method']!r} fmt={r['time_format']!r} url={r['fighter_url']}")
 m05 = load("05_scrape_results.py", "m05")
 m05.run_test()
+# rerun
