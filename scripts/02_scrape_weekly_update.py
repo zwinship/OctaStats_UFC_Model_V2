@@ -59,7 +59,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _sys.path.insert(0, _HERE)
 from name_match import match_name
 from rankings import relabel_history, division_from_heading
-from ufcstats_browser import abs_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, row_fight_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE
+from ufcstats_results import completed_events
 
 
 def _load_historical_module():
@@ -146,38 +147,16 @@ def write_meta(meta, sha):
 
 # ── UFCStats event list / cards ───────────────────────────────────────────────
 
-def list_completed_events():
-    """All completed UFC events: [{name, date (datetime), url, location}], newest first."""
-    soup = fetch_soup(f"{BASE_URL}/statistics/events/completed?page=all", SEL_EVENT_LIST)
-    if soup is None:
-        raise RuntimeError("UFCStats completed-events page did not load (browser check "
-                           "not cleared) — refusing to report 'no new fights'.")
-    today  = datetime.now()
-    events = []
-    for row in soup.select("tr.b-statistics__table-row"):
-        tds = row.find_all("td")
-        if not tds:
-            continue
-        link_el   = tds[0].select_one("i.b-statistics__table-content a")
-        date_span = tds[0].select_one("span.b-statistics__date")
-        if not link_el or not date_span:
-            continue
-        event_date = None
-        for fmt in ("%B %d, %Y", "%b. %d, %Y", "%b %d, %Y"):
-            try:
-                event_date = datetime.strptime(date_span.get_text(strip=True), fmt)
-                break
-            except ValueError:
-                continue
+def list_completed_events(since=None):
+    """Completed UFC events back to `since` (a datetime; None = all),
+    newest first: [{name, date (datetime), url, location}]."""
+    today  = datetime.now().date()
+    events = [
+        {**e, "date": datetime.combine(e["date"], datetime.min.time())}
+        for e in completed_events(since=since.date() if since is not None else None)
         # The list also shows the next (not yet fought) event at the top
-        if event_date is None or event_date.date() >= today.date():
-            continue
-        events.append({
-            "name":     link_el.get_text(strip=True),
-            "date":     event_date,
-            "url":      abs_url(link_el.get("href", "")),
-            "location": tds[1].get_text(strip=True) if len(tds) > 1 else "",
-        })
+        if e["date"] < today
+    ]
     if not events:
         raise RuntimeError("UFCStats completed-events page rendered no events.")
     return events
@@ -187,11 +166,9 @@ def get_fight_urls_from_event(event_url):
     soup = fetch_soup(event_url, SEL_EVENT_PAGE)
     if soup is None:
         return None
-    return [
-        abs_url(row.get("data-link"))
-        for row in soup.select(".b-fight-details__table-row.b-fight-details__table-row__hover")
-        if row.get("data-link") and "fight-details" in row.get("data-link")
-    ]
+    urls = [row_fight_url(row) for row in
+            soup.select(".b-fight-details__table-row.b-fight-details__table-row__hover")]
+    return [u for u in urls if u]
 
 
 def scrape_fights(jobs):
@@ -459,14 +436,14 @@ def main(rebuild_stats=False):
 
     # B: Decide what to scrape
     print("\n[B] Checking UFCStats for new / incomplete fights...")
-    events       = list_completed_events()
-    ev_by_name   = {e["name"]: e for e in events}
     needs_repair = existing_df["method"].isna() & (dates >= REPAIR_SINCE)
     print(f"  Rows needing repair (no method since {REPAIR_SINCE}): {int(needs_repair.sum())}")
-
     recheck_from = datetime.now() - timedelta(days=RECHECK_DAYS)
     if needs_repair.any():
         recheck_from = min(recheck_from, pd.Timestamp(REPAIR_SINCE).to_pydatetime())
+    events       = list_completed_events(
+        since=None if rebuild_stats else min(latest_date.to_pydatetime(), recheck_from))
+    ev_by_name   = {e["name"]: e for e in events}
     jobs = []           # (fight_url, event) to (re)scrape
     seen = set()
     for ev in events:
@@ -603,7 +580,7 @@ def run_test():
 
     print("[1] UFCStats completed events (browser)...")
     try:
-        events = list_completed_events()
+        events = list_completed_events(since=pd.Timestamp(REPAIR_SINCE).to_pydatetime())
         print(f"  ✓ {len(events)} events; latest: {events[0]['name']} ({events[0]['date']:%Y-%m-%d})")
     except Exception as e:
         print(f"  ✗ {e}")

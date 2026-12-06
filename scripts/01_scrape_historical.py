@@ -37,7 +37,7 @@ from tqdm import tqdm
 
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ufcstats_browser import (abs_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE,
+from ufcstats_browser import (abs_url, row_fight_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE,
                               SEL_FIGHT_PAGE, SEL_FIGHTER_PAGE)
 
 # ── GitHub config ─────────────────────────────────────────────────────────────
@@ -468,7 +468,7 @@ def get_fight_urls_from_event(event_url):
         return []
     fights = []
     for row in soup.select(".b-fight-details__table-row.b-fight-details__table-row__hover"):
-        link = abs_url(row.get("data-link"))
+        link = row_fight_url(row)
         if "fight-details" in link:
             fights.append(link)
     return fights

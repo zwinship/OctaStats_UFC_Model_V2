@@ -1,34 +1,24 @@
-"""Temporary read-only diagnostic: dump UFCStats page structure."""
-import os, re, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bs4 import BeautifulSoup
-from ufcstats_browser import fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
+"""Temporary read-only diagnostic: live self-tests after the UFCStats changes."""
+import importlib.util, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.argv = ["x", "--test"]
 
-def show(t): print("\n" + "=" * 70 + "\n" + t + "\n" + "=" * 70, flush=True)
+def load(f, n):
+    spec = importlib.util.spec_from_file_location(n, os.path.join(HERE, f))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 
-for url in ["http://www.ufcstats.com/statistics/events/completed?page=all",
-            "http://www.ufcstats.com/statistics/events/completed?page=2"]:
-    show(url)
-    html = fetch_html(url, SEL_EVENT_LIST)
-    s = BeautifulSoup(html or "", "lxml")
-    rows = s.select("tr.b-statistics__table-row")
-    print("rows:", len(rows))
-    for a in s.select("ul.b-statistics__paginate a, .b-statistics__paginate a, a[href*='page=']")[:12]:
-        print("  page link:", a.get("href"), a.get_text(strip=True))
-    print("  last row:", re.sub(r"\s+", " ", rows[-1].get_text(" ", strip=True))[:120] if rows else None)
-
-show("event page")
-html = fetch_html("http://www.ufcstats.com/statistics/events/completed", SEL_EVENT_LIST)
-s = BeautifulSoup(html, "lxml")
-ev = [a.get("href") for a in s.select("i.b-statistics__table-content a")]
-print("event hrefs:", ev[:3])
-from ufcstats_browser import abs_url
-html = fetch_html(abs_url(ev[1]), SEL_EVENT_PAGE)
-s = BeautifulSoup(html, "lxml")
-rows = s.select("tr.b-fight-details__table-row__hover")
-print("hover rows:", len(rows))
-for r in rows[:2]:
-    print("  row attrs:", {k: v for k, v in r.attrs.items()})
-    print("  row html:", re.sub(r"\s+", " ", str(r))[:1500])
-print("all fight-details links:", sorted({a.get("href") for a in s.select("a[href*='fight-details']")})[:5])
-print("onclick samples:", [r.get("onclick") for r in rows[:3]])
+m02 = load("02_scrape_weekly_update.py", "m02")
+m02.run_test()
+events = m02.list_completed_events(since=None)
+print(f"\nFull paginated history: {len(events)} completed events, oldest {events[-1]['date']:%Y-%m-%d} {events[-1]['name']}")
+# all fights on last night's card parse with full-fight totals
+ev = events[0]
+urls = m02.get_fight_urls_from_event(ev["url"])
+print(f"\n{ev['name']}: {len(urls)} fight URLs, e.g. {urls[:2]}")
+for u in urls[:4]:
+    for r in m02.H01.parse_fight_page(u, ev["name"], ev["date"].strftime("%Y-%m-%d"), ev["location"]):
+        print(f"  {r['fighter']:24s} won={r['won']} sig={r['sig_str_landed']}/{r['sig_str_att']} ctrl={r['ctrl_seconds']} "
+              f"method={r['method']!r} fmt={r['time_format']!r} url={r['fighter_url']}")
+m05 = load("05_scrape_results.py", "m05")
+m05.run_test()

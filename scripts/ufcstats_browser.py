@@ -43,6 +43,16 @@ def abs_url(href):
     return BASE_URL + ("" if path.startswith("/") else "/") + path
 
 
+def row_fight_url(row):
+    """Fight-details URL of an event-page row. UFCStats stored it in
+    data-link until late Nov 2026, then moved it to a relative data-href."""
+    href = row.get("data-href") or row.get("data-link") or ""
+    if "fight-details" not in href:
+        a = row.select_one("a[href*='fight-details']")
+        href = a.get("href", "") if a else ""
+    return abs_url(href) if "fight-details" in href else ""
+
+
 _pw = None
 _browser = None
 _context = None

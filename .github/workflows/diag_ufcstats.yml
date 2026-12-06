@@ -8,13 +8,15 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: |
-          pip install beautifulsoup4 lxml playwright
+          pip install requests beautifulsoup4 lxml pandas numpy scipy scikit-learn tqdm playwright
           python -m playwright install --with-deps chromium
       - run: python -u scripts/diag_ufcstats.py
+        env:
+          ZWINSHIP_PAT: ${{ secrets.GITHUB_TOKEN }}
