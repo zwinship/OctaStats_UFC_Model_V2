@@ -1,0 +1,20 @@
+name: Diagnostic — UFCStats structure (temporary)
+on:
+  push:
+    branches: [claude/fix-ufcstats-relative-links]
+    paths: [scripts/diag_ufcstats.py, .github/workflows/diag_ufcstats.yml]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install beautifulsoup4 lxml playwright
+          python -m playwright install --with-deps chromium
+      - run: python -u scripts/diag_ufcstats.py
