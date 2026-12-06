@@ -30,7 +30,8 @@ import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from name_match import match_name, norm_name, last_name
 from ufcstats_browser import fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
-from ufcstats_results import event_list_rows as _event_list_rows, get_event_results, get_winners_from_event
+from ufcstats_results import (event_list_rows as _event_list_rows, completed_events,
+                              get_event_results, get_winners_from_event)
 
 # ── Config ────────────────────────────────────────────────────────────────────
 import sys as _sys
@@ -349,11 +350,13 @@ def regrade_ungraded_props(dry_run=False):
         return
     print(f"  {len(todo)} ungraded prop bets across {todo['event_name'].nunique()} events")
 
-    html = fetch_html(f"{BASE_URL}/statistics/events/completed?page=all", SEL_EVENT_LIST)
-    if not html:
-        print("  [WARN] Could not load UFCStats event list — skipping regrade")
+    oldest = pd.to_datetime(todo["event_date"], errors="coerce").min()
+    try:
+        events = completed_events(since=oldest.date() if pd.notna(oldest) else None)
+    except RuntimeError as e:
+        print(f"  [WARN] Could not load UFCStats event list ({e}) — skipping regrade")
         return
-    event_urls = {norm_name(e["name"]): e["url"] for e in _event_list_rows(html)}
+    event_urls = {norm_name(e["name"]): e["url"] for e in events}
 
     changed = 0
     for event_name, grp in todo.groupby("event_name"):

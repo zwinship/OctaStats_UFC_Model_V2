@@ -40,7 +40,7 @@ from name_match import match_name, norm_name
 from bfo_odds import parse_bfo_moneylines, match_bout_odds
 from rankings import relabel_history, division_from_heading, current_rank
 from dk_links import resolve_gambly_links, _gambly_url, _fallback_links
-from ufcstats_browser import fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
 
 warnings.filterwarnings("ignore")
 
@@ -168,7 +168,7 @@ def get_upcoming_event():
         except ValueError:
             continue
         if today <= event_date <= next_week:
-            event_url = link_el.get("href", "")
+            event_url = abs_url(link_el.get("href", ""))
             return {
                 "name":   link_el.get_text(strip=True),
                 "date":   event_date.isoformat(),

@@ -15,12 +15,43 @@ Usage:
 """
 
 import atexit
+import re
 import time
 
 from bs4 import BeautifulSoup
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+
+BASE_URL = "http://www.ufcstats.com"
+
+
+def abs_url(href):
+    """
+    Canonical absolute UFCStats URL. In late Nov 2026 UFCStats switched its
+    links from absolute ("http://www.ufcstats.com/event-details/…") to
+    relative ("/event-details/…"). fight_url / fighter_url are join keys in
+    fight_stats.csv, so every variant (relative, https, no www) is mapped to
+    the original http://www.ufcstats.com form.
+    """
+    href = (href or "").strip()
+    if not href:
+        return ""
+    path = re.sub(r"^https?://(www\.)?ufcstats\.com", "", href, flags=re.IGNORECASE)
+    if path.startswith("http"):
+        return href            # some other site — leave untouched
+    return BASE_URL + ("" if path.startswith("/") else "/") + path
+
+
+def row_fight_url(row):
+    """Fight-details URL of an event-page row. UFCStats stored it in
+    data-link until late Nov 2026, then moved it to a relative data-href."""
+    href = row.get("data-href") or row.get("data-link") or ""
+    if "fight-details" not in href:
+        a = row.select_one("a[href*='fight-details']")
+        href = a.get("href", "") if a else ""
+    return abs_url(href) if "fight-details" in href else ""
+
 
 _pw = None
 _browser = None
@@ -60,6 +91,7 @@ def fetch_html(url, wait_selector, timeout_ms=30000, retries=3, delay=0.5):
     (challenge not cleared, page down, or the page genuinely lacks it).
     """
     from playwright.sync_api import TimeoutError as PWTimeout
+    url = abs_url(url)
     last_err = None
     for attempt in range(1, retries + 1):
         page = None

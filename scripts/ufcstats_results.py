@@ -7,7 +7,9 @@ from datetime import datetime
 
 from bs4 import BeautifulSoup
 
-from ufcstats_browser import fetch_html, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
+
+BASE_URL = "http://www.ufcstats.com"
 
 
 def event_list_rows(html):
@@ -31,10 +33,38 @@ def event_list_rows(html):
                 continue
         if event_date is None:
             continue
-        out.append({"name": link_el.get_text(strip=True),
-                    "date": event_date,
-                    "url":  link_el.get("href", "").strip()})
+        out.append({"name":     link_el.get_text(strip=True),
+                    "date":     event_date,
+                    "url":      abs_url(link_el.get("href", "")),
+                    "location": tds[1].get_text(strip=True) if len(tds) > 1 else ""})
     return out
+
+
+def completed_events(since=None, max_pages=60):
+    """
+    Completed-events list, newest first, read page by page (25 per page).
+    "?page=all" stopped returning the full list in late Nov 2026. Stops once a
+    page reaches events older than `since` (a date), or at the last page.
+    The first row can be the next, not-yet-fought event; callers filter by date.
+    """
+    events, seen = [], set()
+    for page in range(1, max_pages + 1):
+        # Wait for the pagination links, which every listing page has even
+        # past the last page (where the events table is empty)
+        html = fetch_html(f"{BASE_URL}/statistics/events/completed?page={page}",
+                          "a[href*='/statistics/events/completed']")
+        if not html:
+            raise RuntimeError(f"UFCStats completed-events page {page} did not load "
+                               "(browser check not cleared).")
+        rows = [e for e in event_list_rows(html) if e["url"] not in seen]
+        if not rows:
+            break
+        for e in rows:
+            seen.add(e["url"])
+        events.extend(rows)
+        if since is not None and min(e["date"] for e in rows) < since:
+            break
+    return events
 
 
 _EVENT_CACHE = {}
