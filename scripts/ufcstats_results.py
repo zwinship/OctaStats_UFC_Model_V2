@@ -49,7 +49,10 @@ def completed_events(since=None, max_pages=60):
     """
     events, seen = [], set()
     for page in range(1, max_pages + 1):
-        html = fetch_html(f"{BASE_URL}/statistics/events/completed?page={page}", SEL_EVENT_LIST)
+        # Wait for the pagination links, which every listing page has even
+        # past the last page (where the events table is empty)
+        html = fetch_html(f"{BASE_URL}/statistics/events/completed?page={page}",
+                          "a[href*='/statistics/events/completed']")
         if not html:
             raise RuntimeError(f"UFCStats completed-events page {page} did not load "
                                "(browser check not cleared).")
