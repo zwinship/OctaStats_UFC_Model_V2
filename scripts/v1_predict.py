@@ -39,7 +39,7 @@ import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from name_match import match_name
 from bfo_odds import parse_bfo_moneylines, match_bout_odds
-from ufcstats_browser import fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, fetch_html, SEL_EVENT_LIST, SEL_EVENT_PAGE
 from dk_links import resolve_gambly_links
 GITHUB_TOKEN = os.environ.get("ZWINSHIP_PAT")
 if not GITHUB_TOKEN and "--test" not in _sys.argv:
@@ -146,7 +146,7 @@ def get_upcoming_event():
         if not link_el or not date_span:
             continue
         name      = link_el.get_text(strip=True)
-        event_url = link_el.get("href", "")
+        event_url = abs_url(link_el.get("href", ""))
         date_text = date_span.get_text(strip=True)
         try:
             event_date = datetime.strptime(date_text, "%B %d, %Y").date()

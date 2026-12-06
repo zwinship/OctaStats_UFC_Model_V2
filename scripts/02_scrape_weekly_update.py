@@ -59,7 +59,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _sys.path.insert(0, _HERE)
 from name_match import match_name
 from rankings import relabel_history, division_from_heading
-from ufcstats_browser import fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE
 
 
 def _load_historical_module():
@@ -175,7 +175,7 @@ def list_completed_events():
         events.append({
             "name":     link_el.get_text(strip=True),
             "date":     event_date,
-            "url":      link_el.get("href", "").strip(),
+            "url":      abs_url(link_el.get("href", "")),
             "location": tds[1].get_text(strip=True) if len(tds) > 1 else "",
         })
     if not events:
@@ -188,7 +188,7 @@ def get_fight_urls_from_event(event_url):
     if soup is None:
         return None
     return [
-        row.get("data-link")
+        abs_url(row.get("data-link"))
         for row in soup.select(".b-fight-details__table-row.b-fight-details__table-row__hover")
         if row.get("data-link") and "fight-details" in row.get("data-link")
     ]

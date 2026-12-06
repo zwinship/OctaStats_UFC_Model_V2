@@ -37,7 +37,7 @@ from tqdm import tqdm
 
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ufcstats_browser import (fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE,
+from ufcstats_browser import (abs_url, fetch_soup, SEL_EVENT_LIST, SEL_EVENT_PAGE,
                               SEL_FIGHT_PAGE, SEL_FIGHTER_PAGE)
 
 # ── GitHub config ─────────────────────────────────────────────────────────────
@@ -249,7 +249,7 @@ def parse_fight_page(fight_url, event_name, event_date, event_location):
         if name_el:
             fighter_names.append(name_el.get_text(strip=True))
             fighter_results.append(result_el.get_text(strip=True) if result_el else "")
-            fighter_urls.append(name_el.get("href", "").strip())
+            fighter_urls.append(abs_url(name_el.get("href", "")))
 
     if len(fighter_names) < 2:
         return []
@@ -416,7 +416,7 @@ def get_all_event_urls(cutoff_year=2015):
             link_el = tds[0].select_one("i.b-statistics__table-content a")
             if not link_el:
                 continue
-            href = link_el.get("href", "").strip()
+            href = abs_url(link_el.get("href", ""))
             name = link_el.get_text(strip=True)
             if not href or "event-details" not in href:
                 continue
@@ -468,7 +468,7 @@ def get_fight_urls_from_event(event_url):
         return []
     fights = []
     for row in soup.select(".b-fight-details__table-row.b-fight-details__table-row__hover"):
-        link = row.get("data-link") or ""
+        link = abs_url(row.get("data-link"))
         if "fight-details" in link:
             fights.append(link)
     return fights
@@ -1672,7 +1672,7 @@ if __name__ == "__main__":
             date = tds[0].select_one("span.b-statistics__date")
             if link and date:
                 first_event = {
-                    "url":      link.get("href", ""),
+                    "url":      abs_url(link.get("href", "")),
                     "name":     link.get_text(strip=True),
                     "date":     date.get_text(strip=True),
                     "location": tds[1].get_text(strip=True) if len(tds) > 1 else "",
@@ -1792,7 +1792,7 @@ if __name__ == "__main__":
             date = tds[0].select_one("span.b-statistics__date")
             if link and date:
                 event_info = {
-                    "url":      link.get("href", ""),
+                    "url":      abs_url(link.get("href", "")),
                     "name":     link.get_text(strip=True),
                     "date":     date.get_text(strip=True),
                     "location": tds[1].get_text(strip=True) if len(tds) > 1 else "",

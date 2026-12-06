@@ -7,7 +7,7 @@ from datetime import datetime
 
 from bs4 import BeautifulSoup
 
-from ufcstats_browser import fetch_html, SEL_EVENT_PAGE
+from ufcstats_browser import abs_url, fetch_html, SEL_EVENT_PAGE
 
 
 def event_list_rows(html):
@@ -33,7 +33,7 @@ def event_list_rows(html):
             continue
         out.append({"name": link_el.get_text(strip=True),
                     "date": event_date,
-                    "url":  link_el.get("href", "").strip()})
+                    "url":  abs_url(link_el.get("href", ""))})
     return out
 
 
