@@ -10,7 +10,8 @@ on:
 jobs:
   update-data:
     name: Scrape New Data & Retrain Model
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where `playwright install-deps` fails
+    runs-on: ubuntu-24.04
     # The first run after the Oct 2026 scraper fix re-scrapes every fight page
     # (full-fight totals rebuild, ~2-3h); normal weeks finish in minutes.
     timeout-minutes: 330
