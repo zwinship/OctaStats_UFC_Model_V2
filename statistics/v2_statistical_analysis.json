@@ -1,35 +1,35 @@
 {
-  "analysis_date": "2026-12-06T19:55:04.523398",
+  "analysis_date": "2026-12-13T05:01:08.426525",
   "overall_performance": {
-    "total_bets": 118,
-    "total_wins": 54,
-    "total_losses": 64,
-    "win_rate_pct": 45.76,
-    "units_staked": 317.02,
-    "units_returned": 327.52,
-    "net_units": 10.5,
-    "rtp_pct": 103.31,
-    "avg_odds": 58.5
+    "total_bets": 124,
+    "total_wins": 56,
+    "total_losses": 67,
+    "win_rate_pct": 45.53,
+    "units_staked": 334.81,
+    "units_returned": 343.36,
+    "net_units": 8.55,
+    "rtp_pct": 102.55,
+    "avg_odds": 56.1
   },
   "basic_statistics": {
-    "count": 118,
-    "mean": 1.0181677966101694,
+    "count": 124,
+    "mean": 1.0170249999999998,
     "median": 0.0,
-    "std": 1.3621185799931754,
+    "std": 1.3554602253628287,
     "min": 0.0,
     "max": 6.25,
     "range": 6.25,
-    "iqr": 1.687475
+    "iqr": 1.673625
   },
   "t_test": {
     "null_hypothesis_value": 0.96,
-    "t_statistic": 0.4638832591478318,
-    "p_value_one_sided": 0.3217966450020152,
+    "t_statistic": 0.468478169774982,
+    "p_value_one_sided": 0.3201359239369337,
     "conclusion": "Fail to reject H0",
     "vs_strict_breakeven": {
       "null_hypothesis_value": 1.0,
-      "t_statistic": 0.14488664165056073,
-      "p_value_one_sided": 0.4425248334369298,
+      "t_statistic": 0.13986568768818963,
+      "p_value_one_sided": 0.4444974412523088,
       "conclusion": "Fail to reject H0"
     }
   },
@@ -123,24 +123,34 @@
       "win_rate": 77.78,
       "net_units": 16.735,
       "rtp": 132.31
+    },
+    {
+      "month": "2026-12",
+      "bets": 6,
+      "wins": 2,
+      "units_staked": 17.790000000000003,
+      "units_returned": 15.8454,
+      "win_rate": 33.33,
+      "net_units": -1.945,
+      "rtp": 89.07
     }
   ],
   "calibration": [
     {
       "prob_bucket": "30-40%",
-      "count": 9,
-      "actual_wins": 2,
-      "avg_predicted": 0.3611,
-      "actual_win_rate": 0.2222,
-      "calibration_err": 0.1389
+      "count": 11,
+      "actual_wins": 3,
+      "avg_predicted": 0.3598,
+      "actual_win_rate": 0.2727,
+      "calibration_err": 0.0871
     },
     {
       "prob_bucket": "40-50%",
-      "count": 41,
+      "count": 42,
       "actual_wins": 12,
-      "avg_predicted": 0.4512,
-      "actual_win_rate": 0.2927,
-      "calibration_err": 0.1585
+      "avg_predicted": 0.4511,
+      "actual_win_rate": 0.2857,
+      "calibration_err": 0.1654
     },
     {
       "prob_bucket": "50-60%",
@@ -152,70 +162,70 @@
     },
     {
       "prob_bucket": "60-70%",
-      "count": 16,
-      "actual_wins": 11,
-      "avg_predicted": 0.6358,
-      "actual_win_rate": 0.6875,
-      "calibration_err": 0.0517
+      "count": 17,
+      "actual_wins": 12,
+      "avg_predicted": 0.6389,
+      "actual_win_rate": 0.7059,
+      "calibration_err": 0.067
     },
     {
       "prob_bucket": "70-80%",
-      "count": 15,
+      "count": 16,
       "actual_wins": 13,
-      "avg_predicted": 0.7487,
-      "actual_win_rate": 0.8667,
-      "calibration_err": 0.118
+      "avg_predicted": 0.749,
+      "actual_win_rate": 0.8125,
+      "calibration_err": 0.0635
     },
     {
       "prob_bucket": "80%+",
-      "count": 7,
+      "count": 8,
       "actual_wins": 6,
-      "avg_predicted": 0.8409,
-      "actual_win_rate": 0.8571,
-      "calibration_err": 0.0162
+      "avg_predicted": 0.8467,
+      "actual_win_rate": 0.75,
+      "calibration_err": 0.0967
     }
   ],
   "style_analysis": {
     "style_distribution": {
-      "BJJ": 30,
-      "Mixed": 26,
-      "Striker": 25,
+      "BJJ": 32,
+      "Mixed": 28,
+      "Striker": 27,
       "Wrestler": 22,
       "Sniper": 9,
       "Muay_Thai": 6
     },
-    "predicted_shift_count": 5
+    "predicted_shift_count": 7
   },
   "bet_size_distribution": {
-    "mean_units": 2.687,
-    "max_units": 4.25,
+    "mean_units": 2.7,
+    "max_units": 4.32,
     "min_units": 2.5,
     "units_by_bucket": {
       "0-1": 0,
       "1-2": 0,
-      "2-3": 109,
+      "2-3": 114,
       "3-4": 7,
-      "4-5": 2
+      "4-5": 3
     }
   },
   "prop_performance": {
-    "total_props": 122,
+    "total_props": 126,
     "total_wins": 19,
-    "total_losses": 103,
-    "win_rate_pct": 15.57,
-    "units_staked": 204.88,
+    "total_losses": 107,
+    "win_rate_pct": 15.08,
+    "units_staked": 211.34,
     "units_returned": 205.31,
-    "net_units": 0.43,
-    "rtp_pct": 100.21,
+    "net_units": -6.03,
+    "rtp_pct": 97.14,
     "by_type": [
       {
         "prop_type": "fight_goes_distance",
-        "count": 25,
+        "count": 26,
         "wins": 6.0,
-        "staked": 40.54,
+        "staked": 42.18,
         "returned": 37.4443,
-        "win_rate": 24.0,
-        "net": -3.096
+        "win_rate": 23.1,
+        "net": -4.736
       },
       {
         "prop_type": "fight_inside_distance",
@@ -228,12 +238,12 @@
       },
       {
         "prop_type": "fighter_a_dec",
-        "count": 24,
+        "count": 25,
         "wins": 1.0,
-        "staked": 41.13,
+        "staked": 42.7,
         "returned": 13.6,
-        "win_rate": 4.2,
-        "net": -27.53
+        "win_rate": 4.0,
+        "net": -29.1
       },
       {
         "prop_type": "fighter_a_ko",
@@ -246,12 +256,12 @@
       },
       {
         "prop_type": "fighter_b_dec",
-        "count": 41,
+        "count": 43,
         "wins": 10.0,
-        "staked": 69.8,
+        "staked": 73.05,
         "returned": 136.613,
-        "win_rate": 24.4,
-        "net": 66.813
+        "win_rate": 23.3,
+        "net": 63.563
       },
       {
         "prop_type": "fighter_b_ko",
