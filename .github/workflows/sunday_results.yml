@@ -14,7 +14,7 @@ concurrency:
 jobs:
   results-and-stats:
     name: Record Results & Compute Statistics
-    # Pinned: ubuntu-latest moved to 26.04, where `playwright install-deps` fails
+    # Pinned: on the ubuntu-26.04 image `playwright install-deps` failed (Dec 2026)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
