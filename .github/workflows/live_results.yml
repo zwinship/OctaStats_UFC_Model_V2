@@ -12,10 +12,6 @@ on:
     - cron: '0 21 * * 6'    # Sat 4:00 pm ET
     - cron: '30 22 * * 6'   # backup start in case the first is skipped
   workflow_dispatch:
-  # TEMPORARY: start tonight's UFC 335 run from this branch (new workflows can't
-  # be dispatched until they're on main). Remove before merging.
-  push:
-    branches: [claude/gifted-euler-6y3hm4]
 
 # One results writer at a time (shared with the Sunday job)
 concurrency:
