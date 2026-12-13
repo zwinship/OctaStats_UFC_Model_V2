@@ -1,0 +1,5 @@
+event_name,event_date,result_date,fighter_a,fighter_b,fighter,matchup,prop_type,prop_label,model_prob,market_implied_prob,market_edge,bet_size,won,total_return,net,profit_multiplier
+UFC 335: Oliveira vs. Lopes,2026-12-12,2026-12-13,Alex Pereira,Sergei Pavlovich,Sergei Pavlovich,Alex Pereira vs Sergei Pavlovich,fighter_b_dec,Sergei Pavlovich wins by Decision,0.3474,0.125,0.2224,1.7,0,0.0,-1.7,0.0
+UFC 335: Oliveira vs. Lopes,2026-12-12,2026-12-13,Alex Pereira,Sergei Pavlovich,Alex Pereira,Alex Pereira vs Sergei Pavlovich,fight_goes_distance,Fight Goes to Decision,0.3914,0.1923,0.1991,1.64,0,0.0,-1.64,0.0
+UFC 335: Oliveira vs. Lopes,2026-12-12,2026-12-13,King Green,Jared Gordon,King Green,King Green vs Jared Gordon,fighter_a_dec,King Green wins by Decision,0.4337,0.2857,0.148,1.57,0,0.0,-1.57,0.0
+UFC 335: Oliveira vs. Lopes,2026-12-12,2026-12-13,Jacqueline Cavalcanti,Michelle Montague,Michelle Montague,Jacqueline Cavalcanti vs Michelle Montague,fighter_b_dec,Michelle Montague wins by Decision,0.4528,0.3333,0.1195,1.55,0,0.0,-1.55,0.0
