@@ -154,6 +154,42 @@ def calculate_pnl(row, bet_size_col="bet_size", odds_col="odds_numeric"):
     return round(winnings, 4), round(total_return, 4), round(net, 4), round(profit, 4)
 
 
+def grade_predictions(pred_df, winners, verbose=True):
+    """
+    Copy of pred_df with won / P&L columns filled from `winners`, plus a
+    `_result` column: 'W' | 'L' | 'D' | 'NC', or None when the fighter's bout
+    has no result (not fought yet, or cancelled).
+    """
+    pred_df = pred_df.copy()
+    pred_df["_result"] = pred_df["name"].apply(lambda n: _bet_result(n, winners))
+    pred_df["won"]     = (pred_df["_result"] == "W").astype(int)
+
+    # Only compute P&L for rows where we placed a bet
+    pred_df["potential_winnings"] = 0.0
+    pred_df["total_return"]       = 0.0
+    pred_df["net"]                = 0.0
+    pred_df["profit_multiplier"]  = 0.0
+
+    bet_rows = pred_df[pred_df["bet_size"] > 0]
+    for idx, row in bet_rows.iterrows():
+        if pd.isna(row.get("odds_numeric")):
+            continue
+        if row["_result"] not in ("W", "L"):
+            # Cancelled bout, draw or no contest → moneyline is a push
+            if verbose:
+                print(f"  ↺ {row['name']}: {row['_result'] or 'bout not on card'} — stake returned")
+            pred_df.at[idx, "total_return"]      = float(row["bet_size"])
+            pred_df.at[idx, "profit_multiplier"] = 1.0
+            continue
+        w, tr, n, pm = calculate_pnl(row)
+        pred_df.at[idx, "potential_winnings"] = w
+        pred_df.at[idx, "total_return"]       = tr
+        pred_df.at[idx, "net"]                = n
+        pred_df.at[idx, "profit_multiplier"]  = pm
+
+    return pred_df
+
+
 # ── Prop results helpers ──────────────────────────────────────────────────────
 
 def get_fight_methods(event_url):
@@ -485,7 +521,7 @@ def _track_parlay_result(pred_df, results, event, clean_title):
 
 
 
-def main():
+def main(event=None):
     print("=" * 60)
     print("OctaStats V2 — Post-Fight Results Recorder")
     print(f"Running: {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}")
@@ -493,7 +529,8 @@ def main():
 
     # 1. Find the recent event
     print("\n[1] Checking for recent completed UFC event...")
-    event = get_recent_completed_event()
+    if event is None:
+        event = get_recent_completed_event()
     if event is None:
         print("  No UFC event found in the last 7 days.")
         print("\n[5c] Checking for previously ungraded prop bets...")
@@ -529,31 +566,7 @@ def main():
 
         # 4. Match winners and compute P&L
         print("\n[4] Computing P&L...")
-        pred_df["_result"] = pred_df["name"].apply(lambda n: _bet_result(n, winners))
-        pred_df["won"]     = (pred_df["_result"] == "W").astype(int)
-
-        # Only compute P&L for rows where we placed a bet
-        pred_df["potential_winnings"] = 0.0
-        pred_df["total_return"]       = 0.0
-        pred_df["net"]                = 0.0
-        pred_df["profit_multiplier"]  = 0.0
-
-        bet_rows = pred_df[pred_df["bet_size"] > 0]
-        for idx, row in bet_rows.iterrows():
-            if pd.isna(row.get("odds_numeric")):
-                continue
-            if row["_result"] not in ("W", "L"):
-                # Cancelled bout, draw or no contest → moneyline is a push
-                print(f"  ↺ {row['name']}: {row['_result'] or 'bout not on card'} — stake returned")
-                pred_df.at[idx, "total_return"]      = float(row["bet_size"])
-                pred_df.at[idx, "profit_multiplier"] = 1.0
-                continue
-            w, tr, n, pm = calculate_pnl(row)
-            pred_df.at[idx, "potential_winnings"] = w
-            pred_df.at[idx, "total_return"]       = tr
-            pred_df.at[idx, "net"]                = n
-            pred_df.at[idx, "profit_multiplier"]  = pm
-
+        pred_df = grade_predictions(pred_df, winners)
         results_by_name = dict(zip(pred_df["name"], pred_df.pop("_result")))
         pred_df["event_name"]  = event["name"]
         pred_df["result_date"] = datetime.now().strftime("%Y-%m-%d")
@@ -693,10 +706,215 @@ def run_test():
         raise SystemExit(1)
 
 
+# ── Live mode: record each bout as soon as UFCStats posts it ──────────────────
+#
+# Saturday-night job (.github/workflows/live_results.yml). Polls the event page
+# and, every time new bouts get a result, merges just those bouts' rows into the
+# master results files the site reads (v2_all_betting_results.csv and
+# v2_all_prop_results.csv) and points fight_titles.json "recent" at the event.
+# Bouts with no result yet are left out, so nothing is ever shown as a loss
+# before it happens. Once every bout has a result it runs the normal full
+# recorder (main) — per-event files, parlay, regrade — which rewrites the same
+# rows (deduplicated), so the live rows never double count.
+
+def _gh_output(**kv):
+    path = os.environ.get("GITHUB_OUTPUT")
+    for k, v in kv.items():
+        print(f"  output {k}={v}")
+        if path:
+            with open(path, "a") as f:
+                f.write(f"{k}={v}\n")
+
+
+def _bout_key(b):
+    return frozenset([b["fighter_1"].lower(), b["fighter_2"].lower()])
+
+
+def grade_prop_rows(bet_props, fight_methods, winner_by_fight, event):
+    """Result rows (same columns as track_prop_results) for props whose bout has a result."""
+    rows = []
+    for _, row in bet_props.iterrows():
+        if _find_fight(str(row.get("fighter_a") or ""), str(row.get("fighter_b") or ""),
+                       fight_methods) is None:
+            continue   # bout not finished yet
+        won_val = _prop_won(row, fight_methods, winner_by_fight)
+        tr, net, pm = _prop_payout(row, won_val)
+        rows.append({
+            "event_name":          event["name"],
+            "event_date":          event["date"],
+            "result_date":         datetime.now().strftime("%Y-%m-%d"),
+            "fighter_a":           row.get("fighter_a", ""),
+            "fighter_b":           row.get("fighter_b", ""),
+            "fighter":             row.get("fighter", ""),
+            "matchup":             row.get("matchup", ""),
+            "prop_type":           row.get("prop_type", ""),
+            "prop_label":          row.get("prop_label", ""),
+            "model_prob":          row.get("model_prob"),
+            "market_implied_prob": row.get("market_implied_prob"),
+            "market_edge":         row.get("market_edge"),
+            "bet_size":            float(row.get("bet_size", 0) or 0),
+            "won":                 won_val,
+            "total_return":        tr,
+            "net":                 net,
+            "profit_multiplier":   pm,
+        })
+    return pd.DataFrame(rows)
+
+
+def _merge_into_master(new_df, path, key, message):
+    if new_df.empty:
+        return
+    master, sha = read_csv(path)
+    combined = new_df if master.empty else pd.concat([master, new_df], ignore_index=True)
+    combined = combined.drop_duplicates(subset=key, keep="last")
+    write_csv(combined, path, message, sha=sha)
+
+
+def _set_recent_title(event):
+    content, sha = github_get("titles/fight_titles.json")
+    titles = json.loads(content) if content else {}
+    if titles.get("recent") == event["name"]:
+        return
+    titles["recent"]      = event["name"]
+    titles["recent_date"] = event["date"]
+    titles["updated_at"]  = datetime.now().isoformat()
+    github_put("titles/fight_titles.json", json.dumps(titles, indent=2),
+               f"Update recent event title: {event['name']}", sha=sha)
+
+
+def post_live_results(event, bouts, pred_df, bet_props):
+    winners = {}
+    for b in bouts:
+        f1, f2 = b["fighter_1"].lower(), b["fighter_2"].lower()
+        if b["outcome"] == "win":
+            winners[f1], winners[f2] = "W", "L"
+        elif b["outcome"] == "draw":
+            winners[f1] = winners[f2] = "D"
+        elif b["outcome"] == "nc":
+            winners[f1] = winners[f2] = "NC"
+    done  = sum(b["outcome"] is not None for b in bouts)
+    label = f"{event['name']} — {done}/{len(bouts)} bouts"
+
+    graded = grade_predictions(pred_df, winners, verbose=False)
+    live   = graded[graded["_result"].notna()].drop(columns="_result")
+    live["event_name"]  = event["name"]
+    live["result_date"] = datetime.now().strftime("%Y-%m-%d")
+    for _, r in live[live["bet_size"] > 0].iterrows():
+        print(f"    BET {r['name']:28s} {'W' if r['won'] == 1 else 'L/void'}  {r['net']:+.2f}u")
+    _merge_into_master(live, "results/v2_all_betting_results.csv", ["name", "event_name"],
+                       f"Live V2 results: {label}")
+
+    if not bet_props.empty:
+        fight_methods, winner_by_fight = {}, {}
+        for b in bouts:
+            if b["outcome"] is None:
+                continue
+            k = _bout_key(b)
+            fight_methods[k]   = "Draw" if b["outcome"] == "draw" else b["method"]
+            winner_by_fight[k] = b["fighter_1"].lower() if b["outcome"] == "win" else None
+        props = grade_prop_rows(bet_props, fight_methods, winner_by_fight, event)
+        _merge_into_master(props, "results/v2_all_prop_results.csv",
+                           ["prop_label", "fighter_a", "fighter_b", "event_name"],
+                           f"Live V2 prop results: {label}")
+
+    _set_recent_title(event)
+
+
+def get_live_event():
+    """
+    This weekend's event: dated yesterday or today (UTC — US cards finish after
+    midnight UTC). Looks at the completed list, then the upcoming list, since
+    an event in progress can sit on either. Never falls back to last week's card.
+    """
+    today = datetime.now(timezone.utc).date()
+    for kind in ("completed", "upcoming"):
+        html = fetch_html(f"{BASE_URL}/statistics/events/{kind}", SEL_EVENT_LIST)
+        if not html:
+            print(f"  [WARN] UFCStats {kind}-events page did not load")
+            continue
+        for ev in _event_list_rows(html):
+            if today - timedelta(days=1) <= ev["date"] <= today:
+                return {"name": ev["name"], "date": ev["date"].isoformat(), "url": ev["url"]}
+    return None
+
+
+def live_main(poll_seconds=180, budget_minutes=330):
+    """
+    Exit outputs (GITHUB_OUTPUT): complete=true once the full recorder ran
+    (later workflow steps run statistics / V1); rechain=true when the time
+    budget ran out mid-event and the workflow should start another run.
+    """
+    import time
+    from ufcstats_results import _EVENT_CACHE
+
+    print("=" * 60)
+    print("OctaStats V2 — Live Results")
+    print(f"Running: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print("=" * 60)
+    deadline = time.time() + budget_minutes * 60
+
+    event = get_live_event()
+    if event is None:
+        print("  No UFC event this week — nothing to do.")
+        _gh_output(complete="false", rechain="false")
+        return
+    print(f"  Event: {event['name']} ({event['date']})")
+    clean_title = re.sub(r"[^\w\s]", "", event["name"]).replace(" ", "_")
+
+    if github_get(f"results/v2_betting_results_{clean_title}.csv")[0] is not None:
+        print("  Final results already recorded — nothing to do.")
+        _gh_output(complete="false", rechain="false")
+        return
+
+    pred_df, _ = read_csv(f"predictions/v2_betting_recommendations_{clean_title}.csv")
+    if pred_df.empty:
+        print("  No V2 predictions for this event — leaving it to the Sunday run.")
+        _gh_output(complete="false", rechain="false")
+        return
+    prop_df, _ = read_csv(f"predictions/v2_prop_recommendations_{clean_title}.csv")
+    bet_props = (prop_df[pd.to_numeric(prop_df["bet_size"], errors="coerce") > 0]
+                 if not prop_df.empty and "bet_size" in prop_df.columns else pd.DataFrame())
+
+    posted = None
+    while True:
+        _EVENT_CACHE.clear()
+        try:
+            bouts = get_event_results(event["url"])
+        except RuntimeError as e:
+            print(f"  [WARN] {e} — retrying next poll")
+            bouts = []
+        if bouts:
+            decided = frozenset(_bout_key(b) for b in bouts if b["outcome"] is not None)
+            stamp   = datetime.now(timezone.utc).strftime("%H:%M UTC")
+            print(f"  [{stamp}] {len(decided)}/{len(bouts)} bouts have results")
+            if len(decided) == len(bouts):
+                print("\n  Card complete — running the full results recorder.\n")
+                _EVENT_CACHE.clear()
+                main(event)
+                _gh_output(complete="true", rechain="false")
+                return
+            if decided and decided != posted:
+                post_live_results(event, bouts, pred_df, bet_props)
+                posted = decided
+        if time.time() + poll_seconds > deadline:
+            # Keep going in a fresh run unless the event is long over (a bout
+            # UFCStats never fills in is left to the Sunday run).
+            cutoff = datetime.fromisoformat(event["date"]).replace(tzinfo=timezone.utc) \
+                + timedelta(days=1, hours=12)
+            rechain = datetime.now(timezone.utc) < cutoff
+            print(f"  Time budget used up with the card unfinished (rechain={rechain}).")
+            _gh_output(complete="false", rechain=str(rechain).lower())
+            return
+        time.sleep(poll_seconds)
+
+
 if __name__ == "__main__":
     import sys
     if "--test" in sys.argv:
         run_test()
+    elif "--live" in sys.argv:
+        live_main(poll_seconds=int(os.environ.get("LIVE_POLL_SECONDS", "180")),
+                  budget_minutes=int(os.environ.get("LIVE_BUDGET_MINUTES", "330")))
     else:
         main()
 

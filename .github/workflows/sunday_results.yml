@@ -6,6 +6,11 @@ on:
     - cron: '0 12 * * 0'
   workflow_dispatch:
 
+# Don't overlap with the Saturday live-results job (both write results files)
+concurrency:
+  group: results-writer
+  cancel-in-progress: false
+
 jobs:
   results-and-stats:
     name: Record Results & Compute Statistics

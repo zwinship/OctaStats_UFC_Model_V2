@@ -1,0 +1,93 @@
+name: Saturday — Live Results (per fight)
+
+# Records each bout's result as soon as UFCStats posts it, so the site's
+# results page fills in during the event instead of the next morning.
+# Starts once on Saturday afternoon and polls inside the job (scheduled runs
+# can start hours late or not at all, so polling via cron would be unreliable).
+# When the whole card has results it runs the full recorder, statistics and V1,
+# the same as the Sunday job. The Sunday job stays as a safety net.
+
+on:
+  schedule:
+    - cron: '0 21 * * 6'    # Sat 4:00 pm ET
+    - cron: '30 22 * * 6'   # backup start in case the first is skipped
+  workflow_dispatch:
+
+# One results writer at a time (shared with the Sunday job)
+concurrency:
+  group: results-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write   # lets a run start its successor when it nears the 6 h job limit
+
+jobs:
+  live-results:
+    name: Live Results
+    # Pinned: ubuntu-latest moved to 26.04, where `playwright install-deps` fails
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install requests beautifulsoup4 lxml pandas numpy scipy scikit-learn tqdm playwright
+          python -m playwright install chromium
+          python -m playwright install-deps chromium
+
+      - name: Poll UFCStats and record results as bouts finish
+        id: live
+        env:
+          ZWINSHIP_PAT: ${{ secrets.ZWINSHIP_PAT }}
+          LIVE_POLL_SECONDS: "120"
+          LIVE_BUDGET_MINUTES: "320"
+          PYTHONUNBUFFERED: "1"
+        run: python -u scripts/05_scrape_results.py --live
+
+      - name: Run V2 statistical analysis
+        if: steps.live.outputs.complete == 'true'
+        env:
+          ZWINSHIP_PAT: ${{ secrets.ZWINSHIP_PAT }}
+        run: python scripts/06_statistics.py
+
+      - name: Scrape V1 fight results
+        if: steps.live.outputs.complete == 'true'
+        env:
+          ZWINSHIP_PAT: ${{ secrets.ZWINSHIP_PAT }}
+        run: python scripts/v1_scrape_results.py
+
+      - name: Run V1 statistical analysis
+        if: steps.live.outputs.complete == 'true'
+        env:
+          ZWINSHIP_PAT: ${{ secrets.ZWINSHIP_PAT }}
+        run: python scripts/v1_statistics.py
+
+      - name: Notify OctaStats site to refresh results and statistics
+        if: steps.live.outputs.complete == 'true'
+        env:
+          OCTASTATS_PAT: ${{ secrets.OCTASTATS_PAT }}
+        run: |
+          curl -X POST \
+            -H "Authorization: token $OCTASTATS_PAT" \
+            -H "Accept: application/vnd.github.v3+json" \
+            https://api.github.com/repos/OctaStats/OctaStats.github.io/dispatches \
+            -d '{"event_type":"results-updated","client_payload":{"trigger":"live-results"}}'
+
+      - name: Continue in a new run (card still in progress)
+        if: steps.live.outputs.rechain == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/live_results.yml/dispatches" \
+            -f ref="${{ github.ref_name }}"
+          echo "Started a follow-up live-results run"
