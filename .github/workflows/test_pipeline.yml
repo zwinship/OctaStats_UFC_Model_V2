@@ -22,7 +22,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-fight-stats-schema:
     name: "📋 fight_stats.csv Schema Validation"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     steps:
@@ -218,7 +218,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-wednesday-pipeline:
     name: "📅 Wednesday Pipeline (train model offline)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: test-fight-stats-schema
 
@@ -485,7 +485,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-friday-pipeline:
     name: "📅 Friday Pipeline (predictions)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: test-fight-stats-schema
 
@@ -588,7 +588,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-sunday-pipeline:
     name: "📅 Sunday Pipeline (results + stats)"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: test-fight-stats-schema
 
@@ -705,7 +705,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-site-update:
     name: "🌐 update_site.yml Simulation"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: test-fight-stats-schema
 
@@ -815,7 +815,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   test-summary:
     name: "✅ Test Summary"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs:
       - test-fight-stats-schema
       - test-wednesday-pipeline
